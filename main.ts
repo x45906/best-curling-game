@@ -13,14 +13,6 @@ import { buildDossier, type DossierCaps } from './vendor/makefun-game.ts';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-// Stage the static game and its screenshots exactly as they sit in the repo.
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
-}
-
 // Caps the scorer applies (reference/gate.json): dossier text budget, at most
 // 4 screenshots of 256 KiB each, and the game tree size/entry/path limits.
 const caps: DossierCaps = {
@@ -32,6 +24,14 @@ const caps: DossierCaps = {
 };
 
 try {
+  // Stage the static game and its screenshots exactly as they sit in the repo.
+  mkdirSync(out, { recursive: true });
+  cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+  mkdirSync(join(out, 'screenshots'), { recursive: true });
+  if (existsSync(join(here, 'screenshots'))) {
+    cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+  }
+
   const dossier = buildDossier(out, caps);
   writeFileSync(join(out, 'dossier.json'), dossier);
   console.log(`dossier.json written (${dossier.length} bytes) to ${out}`);
