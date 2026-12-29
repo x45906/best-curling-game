@@ -1,3 +1,5 @@
+[![make.fun bounty](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125) [![rank](https://make.fun/badge/best-curling-game-20261228-2125/x45906/best-curling-game/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125) [![reward](https://make.fun/badge/best-curling-game-20261228-2125/x45906/best-curling-game/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+
 # Aurora Sheet — Curling Duel
 
 A complete, original curling game that plays offline in a desktop browser from static files.
