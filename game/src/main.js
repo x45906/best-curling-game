@@ -33,9 +33,7 @@ const ui = {
   restartBtn: document.getElementById("restartBtn"),
   helpBtn: document.getElementById("helpBtn"),
   nextBtn: document.getElementById("nextBtn"),
-  startBtn: document.getElementById("startBtn"),
   helpOverlay: document.getElementById("helpOverlay"),
-  startOverlay: document.getElementById("startOverlay"),
 };
 
 const helpCloseBtn = document.getElementById("helpCloseBtn");
@@ -43,7 +41,7 @@ const sound = createSoundEngine();
 
 let state = createMatch();
 let aim = { dragging: false, angle: 0, speed: 300 };
-let started = false;
+let started = true;
 let aiTimer = null;
 let mouseDown = false;
 let spaceDown = false;
@@ -450,7 +448,7 @@ function restartMatch() {
     started = true;
     applyDemo(demoMode);
   } else {
-    ui.startOverlay.hidden = started;
+    started = true;
     updateHud();
   }
 }
@@ -458,7 +456,6 @@ function restartMatch() {
 function startPlay() {
   sound.unlock();
   started = true;
-  ui.startOverlay.hidden = true;
   if (!demoMode) {
     if (state.paused) state.paused = false;
     if (
@@ -513,7 +510,6 @@ function addDemoLane(x0, y0, x1, y1, bend = 0) {
 function applyDemo(id) {
   state = createMatch();
   aim = { dragging: false, angle: 0, speed: 300 };
-  ui.startOverlay.hidden = true;
   ui.helpOverlay.hidden = true;
   started = true;
 
@@ -763,7 +759,6 @@ window.addEventListener("blur", () => {
 });
 
 ui.playBtn.addEventListener("click", startPlay);
-ui.startBtn.addEventListener("click", startPlay);
 ui.pauseBtn.addEventListener("click", togglePause);
 ui.restartBtn.addEventListener("click", restartMatch);
 ui.helpBtn.addEventListener("click", toggleHelp);
@@ -778,7 +773,7 @@ if (demoMode) {
   started = true;
   applyDemo(demoMode);
 } else {
-  ui.startOverlay.hidden = false;
+  started = true;
   updateHud();
 }
 

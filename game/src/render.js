@@ -233,38 +233,98 @@ function drawBrushTrail(ctx, trail) {
 
 function drawIceMemory(ctx, lanes) {
   if (!Array.isArray(lanes) || lanes.length < 2) return;
+  const now = performance.now() * 0.001;
+
   ctx.save();
   ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  let hasSegments = false;
+  ctx.beginPath();
   for (let i = 1; i < lanes.length; i += 1) {
     const p0 = lanes[i - 1];
     const p1 = lanes[i];
     if (!p0 || !p1) continue;
-    const dx = p1.x - p0.x;
-    const dy = p1.y - p0.y;
-    const dist = Math.hypot(dx, dy);
+    const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
     if (dist > 34) continue;
-
-    ctx.strokeStyle = "rgba(150, 238, 255, 0.10)";
-    ctx.lineWidth = 13;
-    ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
     ctx.lineTo(p1.x, p1.y);
-    ctx.stroke();
+    hasSegments = true;
+  }
+  if (!hasSegments) {
+    ctx.restore();
+    return;
+  }
 
-    ctx.strokeStyle = "rgba(210, 250, 255, 0.24)";
-    ctx.lineWidth = 3.4;
-    ctx.beginPath();
-    ctx.moveTo(p0.x, p0.y);
-    ctx.lineTo(p1.x, p1.y);
-    ctx.stroke();
+  ctx.strokeStyle = "rgba(110, 225, 255, 0.15)";
+  ctx.lineWidth = 20;
+  ctx.stroke();
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
-    ctx.lineWidth = 1.1;
+  ctx.strokeStyle = "rgba(150, 240, 255, 0.24)";
+  ctx.lineWidth = 10;
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(230, 252, 255, 0.58)";
+  ctx.lineWidth = 3.2;
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.34)";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  const stride = lanes.length > 500 ? 4 : 2;
+  for (let i = 1; i < lanes.length; i += stride) {
+    const p0 = lanes[i - 1];
+    const p1 = lanes[i];
+    if (!p0 || !p1) continue;
+    if (Math.hypot(p1.x - p0.x, p1.y - p0.y) > 34) continue;
+    const shimmer = 0.5 + 0.5 * Math.sin(now * 2.4 - i * 0.31);
+    const alpha = 0.08 + shimmer * 0.34;
+    ctx.strokeStyle = `rgba(245, 255, 255, ${alpha})`;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
     ctx.lineTo(p1.x, p1.y);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+function laneProximity(stone, lanes) {
+  if (!Array.isArray(lanes) || lanes.length === 0) return 0;
+  const nearRange = STONE_R + 22;
+  const stride = lanes.length > 500 ? 4 : 2;
+  let minDist = Infinity;
+  for (let i = 0; i < lanes.length; i += stride) {
+    const point = lanes[i];
+    if (!point) continue;
+    const dist = Math.hypot(stone.x - point.x, stone.y - point.y);
+    if (dist < minDist) minDist = dist;
+  }
+  if (minDist >= nearRange) return 0;
+  return clamp(1 - (minDist - STONE_R) / 22, 0, 1);
+}
+
+function drawLaneStoneGlow(ctx, stone, strength) {
+  if (strength <= 0) return;
+  const now = performance.now() * 0.001;
+  const pulse = 0.5 + 0.5 * Math.sin(now * 7);
+  const radius = STONE_R + 6 + pulse * 3;
+  ctx.save();
+  ctx.globalAlpha = 0.55 + strength * 0.45;
+  ctx.strokeStyle = "rgba(180, 250, 255, 0.95)";
+  ctx.lineWidth = 3;
+  ctx.shadowColor = "rgba(150, 245, 255, 0.9)";
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.arc(stone.x, stone.y, radius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(stone.x, stone.y, radius + 4 + pulse * 2, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -876,6 +936,14 @@ export function drawScene(ctx, state, aim) {
   const stones = state.stones || [];
   for (const stone of stones) {
     drawStone(ctx, stone);
+  }
+
+  for (const stone of stones) {
+    if (!stone || stone.out) continue;
+    const speed = Math.hypot(stone.vx || 0, stone.vy || 0);
+    if (speed < 6) continue;
+    const strength = laneProximity(stone, state.lanes);
+    if (strength > 0) drawLaneStoneGlow(ctx, stone, strength);
   }
 
   for (const stone of stones) {
