@@ -245,6 +245,20 @@
       box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6), 0 2px 5px rgba(0, 0, 0, 0.35);
     }
 
+    .overlay .truths {
+      margin: 2px 0 0;
+      padding: 0 0 0 18px;
+      max-width: 62ch;
+      text-align: left;
+      font-size: 0.82rem;
+      line-height: 1.42;
+      color: rgba(222, 236, 255, 0.84);
+    }
+
+    .overlay .truths li {
+      margin: 3px 0;
+    }
+
     .team-red { color: var(--red); }
     .team-yellow { color: var(--yellow); }
 
@@ -260,7 +274,7 @@
   <div class="app">
     <header>
       <h1>Aurora Sheet — Curling Duel</h1>
-      <span class="tagline">Aim · Curl · Sweep</span>
+      <span class="tagline">The shot isn't over when it leaves your hand. · Aim · Curl · Sweep</span>
     </header>
 
     <div class="hud" role="status" aria-live="polite">
@@ -299,7 +313,7 @@
 
       <div class="overlay" id="helpOverlay" hidden>
         <h2>How to Play</h2>
-        <p class="team-red">Red</p> and <p class="team-yellow">Yellow</p> trade stones, curling and sweeping them toward the button.
+        <p><span class="team-red">Red</span> and <span class="team-yellow">Yellow</span> trade stones, curling and sweeping them toward the button. The preview stops before the last metre — you have to read the rest and sweep to save the shot.</p>
         <div class="keys">
           <div><kbd>Drag</kbd>Throw the stone</div>
           <div><kbd>Q</kbd><kbd>E</kbd>Curl left / right</div>
@@ -310,12 +324,19 @@
           <div><kbd>N</kbd>Next end</div>
           <div><kbd>H</kbd>Help</div>
         </div>
+        <ul class="truths">
+          <li>Sweep early for distance: a full early sweep carries the stone most of a metre further.</li>
+          <li>Sweep late only fixes the line by about a stone's width, but that decides whether it bites the house.</li>
+          <li>A stone biting the house edge by 1 cm is still alive and counts.</li>
+          <li>A stone that fails to cross the hog line is hogged and removed — a dead stone.</li>
+          <li>Rotation bites late: the first third runs almost straight.</li>
+        </ul>
         <button id="helpCloseBtn" type="button">Close</button>
       </div>
 
       <div class="overlay" id="startOverlay">
         <h2>Aurora Sheet — Curling Duel</h2>
-        <p>Polar night, frozen water — drag, curl, and sweep your stones to the button.</p>
+        <p>The shot isn't over when it leaves your hand. Drag, curl, and sweep your stones to the button — the preview stops short, and the last metre is yours.</p>
         <button id="startBtn" type="button">Start Match</button>
       </div>
     </div>
