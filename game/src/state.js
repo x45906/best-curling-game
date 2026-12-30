@@ -14,6 +14,9 @@ export const BACK_X = 1185;
 export const ENDS_TOTAL = 4;
 export const STONES_PER_END = 8;
 export const TEAMS = ["red", "yellow"];
+export const SWEEP_STAMINA_SECONDS = 3.5;
+export const LANE_RADIUS = 22;
+export const MAX_LANE_POINTS = 720;
 
 export function createMatch() {
   return {
@@ -30,6 +33,9 @@ export function createMatch() {
     curl: 0,
     sweeping: false,
     brushTrail: [],
+    lanes: [],
+    whoaTimer: 0,
+    whoaTeam: "red",
     winner: null,
     lastEndResult: null,
   };
@@ -39,6 +45,8 @@ export function resetEnd(state) {
   state.stones = [];
   state.thrown = { red: 0, yellow: 0 };
   state.brushTrail = [];
+  state.lanes = [];
+  state.whoaTimer = 0;
   state.turn = state.hammer === "red" ? "yellow" : "red";
   state.phase = "aiming";
   state.curl = 0;

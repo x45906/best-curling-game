@@ -11,8 +11,10 @@ import {
   HOG_X,
   STONES_PER_END,
   ENDS_TOTAL,
+  SWEEP_STAMINA_SECONDS,
+  MAX_LANE_POINTS,
 } from "./state.js";
-import { stepStones } from "./physics.js";
+import { stepStones, stoppingDistance } from "./physics.js";
 import { chooseAiShot } from "./ai.js";
 import { createSoundEngine } from "./audio.js";
 import { drawScene } from "./render.js";
@@ -91,21 +93,85 @@ function cancelAi() {
   }
 }
 
+function setSweeping(want, options = {}) {
+  const next = Boolean(want);
+  if (next === state.sweeping) return;
+  const active = state.activeStone;
+  if (next) {
+    state.sweeping = true;
+    sound.sweepStart();
+    return;
+  }
+  state.sweeping = false;
+  sound.sweepStop();
+  if (
+    options.whoa !== false &&
+    active &&
+    !active.out &&
+    state.phase === "sliding"
+  ) {
+    state.whoaTimer = 0.62;
+    state.whoaTeam = active.team === "yellow" ? "yellow" : "red";
+  }
+}
+
 function updateSweeping() {
   if (demoMode) return;
   const active = state.activeStone;
+  if (!active || active.team !== "red") return;
+  const stamina = active.sweepStamina ?? 1;
   const canSweep =
     started &&
     !state.paused &&
     state.phase === "sliding" &&
-    active &&
     !active.out &&
-    active.team === "red";
+    stamina > 0.001;
   const want = Boolean(canSweep && (mouseDown || spaceDown));
-  if (want === state.sweeping) return;
-  state.sweeping = want;
-  if (want) sound.sweepStart();
-  else sound.sweepStop();
+  if (want !== state.sweeping) setSweeping(want);
+}
+
+function aiShouldSweep(stone) {
+  const speed = Math.hypot(stone.vx || 0, stone.vy || 0);
+  if (speed < 20) return false;
+  const travel = stoppingDistance(speed);
+  const ux = (stone.vx || 0) / speed;
+  const uy = (stone.vy || 0) / speed;
+  const stopX = stone.x + ux * travel;
+  const stopY = stone.y + uy * travel;
+  const stopDist = Math.hypot(stopX - HOUSE_X, stopY - HOUSE_Y);
+  return (
+    stone.x > 470 &&
+    stopX < HOUSE_X &&
+    stopDist > HOUSE_R * 0.55
+  );
+}
+
+function updateAiSweeping() {
+  if (demoMode) return;
+  const active = state.activeStone;
+  if (!active || active.team !== "yellow") return;
+  if (state.phase !== "sliding" || state.paused || active.out) {
+    if (state.sweeping) setSweeping(false, { whoa: false });
+    return;
+  }
+  const stamina = active.sweepStamina ?? 1;
+  const want = stamina > 0.001 && aiShouldSweep(active);
+  if (want !== state.sweeping) {
+    setSweeping(want, { whoa: !want });
+  }
+}
+
+function drainSweepStamina(dt) {
+  const active = state.activeStone;
+  if (!active || !state.sweeping) return;
+  const current = active.sweepStamina ?? 1;
+  const next = Math.max(0, current - dt / SWEEP_STAMINA_SECONDS);
+  active.sweepStamina = next;
+  if (next <= 0) {
+    setSweeping(false, { whoa: false });
+    state.message = "Sweep stamina spent — the stone is on its own.";
+    updateHud();
+  }
 }
 
 function throwStone(team, angle, speed, curl) {
@@ -119,6 +185,7 @@ function throwStone(team, angle, speed, curl) {
     angle,
     out: false,
     touched: false,
+    sweepStamina: 1,
   };
   state.stones.push(stone);
   state.activeStone = stone;
@@ -127,8 +194,12 @@ function throwStone(team, angle, speed, curl) {
   state.turn = team;
   state.curl = curl;
   state.sweeping = false;
+  state.whoaTimer = 0;
   state.brushTrail = [];
-  state.message = `${capitalize(team)} stone in motion.`;
+  state.message =
+    team === "red"
+      ? "Red stone in motion — read the line and sweep!"
+      : "Yellow stone in motion.";
   sound.throwWhoosh();
   updateHud();
 }
@@ -147,9 +218,10 @@ function scheduleAiThrow(delay) {
   aiTimer = window.setTimeout(fireAi, delay);
 }
 
-function finishEnd() {
+function finishEnd(prefix = null) {
   const result = scoreEnd(state);
   state.lastEndResult = result;
+  let summary;
   if (result.team && result.points > 0) {
     state.scores[result.team] =
       (state.scores[result.team] || 0) + result.points;
@@ -164,22 +236,24 @@ function finishEnd() {
     else if (yellow > red) state.winner = "yellow";
     else state.winner = null;
     if (state.winner) {
-      state.message =
+      summary =
         `${capitalize(state.winner)} wins ${Math.max(red, yellow)}–${Math.min(red, yellow)}!`;
     } else {
-      state.message = `Match tied ${red}–${yellow}!`;
+      summary = `Match tied ${red}–${yellow}!`;
     }
   } else {
     state.phase = "end-complete";
     if (result.team && result.points > 0) {
-      state.message = `${capitalize(result.team)} scores ${result.points}`;
+      summary = `${capitalize(result.team)} scores ${result.points}`;
     } else {
-      state.message = "Blank end — no score";
+      summary = "Blank end — no score";
     }
   }
 
+  state.message = prefix ? `${prefix} ${summary}` : summary;
   state.activeStone = null;
   state.sweeping = false;
+  state.whoaTimer = 0;
   state.brushTrail = [];
   sound.sweepStop();
   sound.scoreChime();
@@ -188,6 +262,18 @@ function finishEnd() {
 
 function handleAllStopped() {
   const active = state.activeStone;
+  let specialMessage = null;
+  if (active && !active.out) {
+    if (active.x < HOG_X && !active.touched) {
+      specialMessage = "Hogged — dead stone.";
+    } else {
+      const dist = Math.hypot(active.x - HOUSE_X, active.y - HOUSE_Y);
+      if (dist > HOUSE_R - STONE_R && dist <= HOUSE_R + STONE_R) {
+        specialMessage = "Bit the house — 1 cm is alive!";
+      }
+    }
+  }
+
   state.stones = state.stones.filter((stone) => {
     if (stone.out) return false;
     if (stone === active && stone.x < HOG_X && !stone.touched) {
@@ -198,6 +284,7 @@ function handleAllStopped() {
 
   state.activeStone = null;
   state.sweeping = false;
+  state.whoaTimer = 0;
   state.brushTrail = [];
   sound.sweepStop();
 
@@ -205,17 +292,18 @@ function handleAllStopped() {
     (state.thrown.red || 0) >= STONES_PER_END &&
     (state.thrown.yellow || 0) >= STONES_PER_END
   ) {
-    finishEnd();
+    finishEnd(specialMessage);
     return;
   }
 
   state.turn = state.turn === "red" ? "yellow" : "red";
   state.phase = "aiming";
   state.curl = 0;
-  state.message =
+  const turnMessage =
     state.turn === "red"
       ? "Red to throw — drag from the hack to aim."
       : "Yellow to throw — AI is lining up a shot.";
+  state.message = specialMessage || turnMessage;
   updateHud();
 
   if (!demoMode && state.turn === "yellow") {
@@ -237,6 +325,16 @@ function markTouchedContacts() {
         b.touched = true;
       }
     }
+  }
+}
+
+function pushLanePoint(x, y) {
+  if (!Array.isArray(state.lanes)) state.lanes = [];
+  const last = state.lanes[state.lanes.length - 1];
+  if (last && Math.hypot(last.x - x, last.y - y) < 9) return;
+  state.lanes.push({ x, y });
+  if (state.lanes.length > MAX_LANE_POINTS) {
+    state.lanes.splice(0, state.lanes.length - MAX_LANE_POINTS);
   }
 }
 
@@ -264,9 +362,15 @@ function updateBrushTrail(dt) {
   if (state.brushTrail.length > 160) {
     state.brushTrail.splice(0, state.brushTrail.length - 160);
   }
+  pushLanePoint(
+    active.x + (active.vx / speed) * 14,
+    active.y + (active.vy / speed) * 14,
+  );
 }
 
 function updatePhysics(dt) {
+  updateAiSweeping();
+  drainSweepStamina(dt);
   const { events, allStopped } = stepStones(state, dt);
 
   if (events.length > 0) {
@@ -318,8 +422,7 @@ function togglePause() {
     mouseDown = false;
     spaceDown = false;
     if (state.sweeping) {
-      state.sweeping = false;
-      sound.sweepStop();
+      setSweeping(false, { whoa: false });
     }
   } else if (
     state.phase === "aiming" &&
@@ -389,10 +492,22 @@ function addStone(team, x, y, extra = {}) {
     angle: 0.5,
     out: false,
     touched: false,
+    sweepStamina: 1,
     ...extra,
   };
   state.stones.push(stone);
   return stone;
+}
+
+function addDemoLane(x0, y0, x1, y1, bend = 0) {
+  if (!Array.isArray(state.lanes)) state.lanes = [];
+  const steps = 28;
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const x = x0 + (x1 - x0) * t;
+    const y = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * bend;
+    state.lanes.push({ x, y });
+  }
 }
 
 function applyDemo(id) {
@@ -409,7 +524,7 @@ function applyDemo(id) {
     state.turn = "red";
     state.phase = "aiming";
     state.thrown = { red: 2, yellow: 2 };
-    state.message = "Aim and drag to throw.";
+    state.message = "Read the no-sweep line — sweep to save the shot.";
     state.curl = 1;
     addStone("red", HOUSE_X - HOUSE_R * 0.18, HOUSE_Y + HOUSE_R * 0.1, {
       angle: 0.7,
@@ -443,17 +558,20 @@ function applyDemo(id) {
     state.turn = "red";
     state.phase = "sliding";
     state.thrown = { red: 3, yellow: 2 };
-    state.message = "Red stone sliding — sweep!";
+    state.message = "HURRY! Red stone sliding — sweep!";
     state.curl = 1;
     const active = addStone("red", 620, CENTER_Y + 8, {
       vx: 238,
       vy: -10,
       curl: 1,
       angle: 0.4,
+      sweepStamina: 0.62,
     });
     state.activeStone = active;
     state.sweeping = true;
+    state.whoaTimer = 0;
     state.brushTrail = [];
+    addDemoLane(446, CENTER_Y + 15, 604, CENTER_Y + 9, 4);
     for (let i = 0; i < 28; i += 1) {
       const t = i / 27;
       state.brushTrail.push({
@@ -517,6 +635,8 @@ function applyDemo(id) {
     addStone("yellow", HOUSE_X + r * 0.71, HOUSE_Y - r * 0.46, {
       angle: 1.8,
     });
+    addDemoLane(672, CENTER_Y - 34, 986, HOUSE_Y - 20, 18);
+    addDemoLane(742, CENTER_Y + 48, 1002, HOUSE_Y + 32, -12);
     aim.dragging = false;
     aim.angle = 0;
     aim.speed = 320;
@@ -537,6 +657,8 @@ function applyDemo(id) {
     addStone("yellow", HOUSE_X + 58, HOUSE_Y + 42, {
       angle: 2.1,
     });
+    addDemoLane(650, CENTER_Y - 12, 1000, HOUSE_Y + 8, 14);
+    addDemoLane(730, CENTER_Y + 26, 1044, HOUSE_Y - 8, -10);
     aim.dragging = false;
     aim.angle = 0;
     aim.speed = 300;
@@ -667,6 +789,9 @@ function frame(now) {
   lastTime = now;
 
   if (!demoMode && started && !state.paused) {
+    if (state.whoaTimer > 0) {
+      state.whoaTimer = Math.max(0, state.whoaTimer - dt);
+    }
     updateSweeping();
     if (state.phase === "sliding") {
       updatePhysics(dt);

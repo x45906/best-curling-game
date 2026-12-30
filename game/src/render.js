@@ -231,6 +231,87 @@ function drawBrushTrail(ctx, trail) {
   ctx.restore();
 }
 
+function drawIceMemory(ctx, lanes) {
+  if (!Array.isArray(lanes) || lanes.length < 2) return;
+  ctx.save();
+  ctx.lineCap = "round";
+  for (let i = 1; i < lanes.length; i += 1) {
+    const p0 = lanes[i - 1];
+    const p1 = lanes[i];
+    if (!p0 || !p1) continue;
+    const dx = p1.x - p0.x;
+    const dy = p1.y - p0.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 34) continue;
+
+    ctx.strokeStyle = "rgba(150, 238, 255, 0.10)";
+    ctx.lineWidth = 13;
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(210, 250, 255, 0.24)";
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawStamina(ctx, stone) {
+  if (!stone || stone.out) return;
+  const stamina = clamp(stone.sweepStamina ?? 1, 0, 1);
+  const team = stone.team === "yellow" ? "yellow" : "red";
+  const fillColor = team === "yellow" ? HUD_YELLOW : HUD_RED;
+  const barW = 22;
+  const barH = 7;
+  const gap = 4;
+  const totalW = barW * 3 + gap * 2;
+  const x = clamp(
+    stone.x - totalW / 2,
+    SHEET.x + 8,
+    SHEET.x + SHEET.w - totalW - 8,
+  );
+  const y = clamp(stone.y - 40, SHEET.y + 24, SHEET.y + SHEET.h - 20);
+
+  ctx.save();
+  panel(ctx, x - 7, y - 17, totalW + 14, 31, 7);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.font = `700 8px ${FONT}`;
+  ctx.fillStyle = "rgba(210, 235, 255, 0.78)";
+  ctx.fillText("SWEEP", x, y - 10);
+
+  const filled = stamina * 3;
+  for (let i = 0; i < 3; i += 1) {
+    const bx = x + i * (barW + gap);
+    const by = y + 2;
+    ctx.fillStyle = "rgba(4, 14, 28, 0.72)";
+    ctx.fillRect(bx, by, barW, barH);
+    const portion = clamp(filled - i, 0, 1);
+    if (portion > 0) {
+      ctx.fillStyle = fillColor;
+      ctx.globalAlpha = 0.92;
+      ctx.fillRect(bx, by, barW * portion, barH);
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = "rgba(170, 220, 255, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx + 0.5, by + 0.5, barW - 1, barH - 1);
+  }
+  ctx.restore();
+}
+
 function drawTrajectory(ctx, state, aim) {
   if (!aim || !aim.dragging) return;
   if (!Number.isFinite(aim.angle) || !Number.isFinite(aim.speed)) return;
@@ -255,17 +336,55 @@ function drawTrajectory(ctx, state, aim) {
     aim.speed,
     state.curl ?? 0,
   );
+  if (path.length < 2) return;
+
+  const stopIndex = Math.max(
+    2,
+    Math.floor((path.length - 1) * 0.55) + 1,
+  );
+  const shown = path.slice(0, stopIndex);
 
   ctx.save();
-  for (let i = 1; i < path.length; i += 2) {
-    const point = path[i];
-    const t = i / Math.max(1, path.length - 1);
-    const alpha = 0.72 * (1 - t) + 0.12;
-    ctx.fillStyle = `rgba(150, 245, 255, ${alpha})`;
+  ctx.lineCap = "round";
+  ctx.setLineDash([8, 7]);
+  for (let i = 1; i < shown.length; i += 1) {
+    const p0 = shown[i - 1];
+    const p1 = shown[i];
+    const t = i / Math.max(1, shown.length - 1);
+    const alpha = 0.8 * (1 - t * 0.55) + 0.12;
+    ctx.strokeStyle = `rgba(150, 245, 255, ${alpha})`;
+    ctx.lineWidth = 2.6 - t * 1.1;
     ctx.beginPath();
-    ctx.arc(point.x, point.y, 2.3, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
   }
+  ctx.setLineDash([]);
+
+  const end = shown[shown.length - 1];
+  ctx.fillStyle = "rgba(180, 250, 255, 0.9)";
+  ctx.beginPath();
+  ctx.arc(end.x, end.y, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  const label = "No-sweep line — the last metre is yours.";
+  ctx.font = `700 12px ${FONT}`;
+  const labelWidth = ctx.measureText(label).width;
+  const labelX = clamp(
+    end.x + 12,
+    SHEET.x + 10,
+    SHEET.x + SHEET.w - labelWidth - 26,
+  );
+  const labelY = clamp(
+    end.y - 26,
+    SHEET.y + 22,
+    SHEET.y + SHEET.h - 22,
+  );
+  panel(ctx, labelX - 8, labelY - 11, labelWidth + 16, 22, 8);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "rgba(196, 250, 255, 0.96)";
+  ctx.fillText(label, labelX, labelY);
   ctx.restore();
 }
 
@@ -500,14 +619,45 @@ function drawScoreboard(ctx, state) {
 
 function drawSweepText(ctx, state) {
   if (!state.sweeping) return;
+  const active = state.activeStone;
+  const team =
+    active && active.team === "yellow"
+      ? "yellow"
+      : active && active.team === "red"
+        ? "red"
+        : state.turn === "yellow"
+          ? "yellow"
+          : "red";
+  const color = team === "yellow" ? HUD_YELLOW : HUD_RED;
+  const glow =
+    team === "yellow"
+      ? "rgba(255, 209, 102, 0.85)"
+      : "rgba(255, 90, 110, 0.85)";
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `800 27px ${FONT}`;
-  ctx.fillStyle = "rgba(142, 247, 228, 0.96)";
-  ctx.shadowColor = "rgba(64, 224, 208, 0.85)";
-  ctx.shadowBlur = 18;
-  ctx.fillText("SWEEP", CANVAS_W / 2, SHEET.y + SHEET.h - 32);
+  ctx.font = `900 42px ${FONT}`;
+  ctx.fillStyle = color;
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = 22;
+  ctx.fillText("HURRY!", CANVAS_W / 2, SHEET.y + SHEET.h - 44);
+  ctx.restore();
+}
+
+function drawWhoaText(ctx, state) {
+  const timer = Number(state.whoaTimer) || 0;
+  if (timer <= 0) return;
+  const team = state.whoaTeam === "yellow" ? "yellow" : "red";
+  const color = team === "yellow" ? HUD_YELLOW : HUD_RED;
+  ctx.save();
+  ctx.globalAlpha = clamp(timer / 0.45, 0, 1);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `900 36px ${FONT}`;
+  ctx.fillStyle = color;
+  ctx.shadowColor = "rgba(255, 255, 255, 0.55)";
+  ctx.shadowBlur = 16;
+  ctx.fillText("WHOA!", CANVAS_W / 2, SHEET.y + SHEET.h - 44);
   ctx.restore();
 }
 
@@ -712,6 +862,7 @@ export function drawScene(ctx, state, aim) {
     ctx.fill();
   }
 
+  drawIceMemory(ctx, state.lanes);
   drawBrushTrail(ctx, state.brushTrail);
   drawTrajectory(ctx, state, aim);
 
@@ -730,6 +881,7 @@ export function drawScene(ctx, state, aim) {
   for (const stone of stones) {
     if (state.activeStone === stone) {
       drawActiveHighlight(ctx, stone);
+      drawStamina(ctx, stone);
     }
   }
 
@@ -737,6 +889,7 @@ export function drawScene(ctx, state, aim) {
   drawCurlIndicator(ctx, state.curl ?? 0);
   drawScoreboard(ctx, state);
   drawSweepText(ctx, state);
+  drawWhoaText(ctx, state);
   drawBanner(ctx, state);
   drawLegend(ctx);
 

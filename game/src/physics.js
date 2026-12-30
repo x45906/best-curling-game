@@ -1,4 +1,4 @@
-import { BACK_X, SHEET, STONE_R } from "./state.js";
+import { BACK_X, LANE_RADIUS, SHEET, STONE_R } from "./state.js";
 
 export const FRICTION = 52;
 
@@ -7,6 +7,21 @@ const MIN_SPEED = 4;
 const CURL_FACTOR = 0.012;
 const SWEEP_FRICTION_SCALE = 0.55;
 const SWEEP_CURL_SCALE = 0.4;
+const POLISH_FRICTION_SCALE = 0.76;
+const POLISH_CURL_SCALE = 0.82;
+
+function onPolishedLane(state, x, y) {
+  const lanes = state.lanes;
+  if (!Array.isArray(lanes) || lanes.length === 0) return false;
+  const r2 = LANE_RADIUS * LANE_RADIUS;
+  for (let i = 0; i < lanes.length; i += 1) {
+    const point = lanes[i];
+    const dx = x - point.x;
+    const dy = y - point.y;
+    if (dx * dx + dy * dy <= r2) return true;
+  }
+  return false;
+}
 
 function isOut(x, y) {
   return y < SHEET.y || y > SHEET.y + SHEET.h || x > BACK_X + STONE_R;
@@ -130,15 +145,25 @@ export function stepStones(state, dt) {
       continue;
     }
 
+    const stamina = stone.sweepStamina ?? 1;
     const swept =
-      state.sweeping === true && state.activeStone === stone;
+      state.sweeping === true &&
+      state.activeStone === stone &&
+      stamina > 0;
+    const polished = onPolishedLane(state, stone.x, stone.y);
 
-    moveStone(
-      stone,
-      dt,
-      swept ? SWEEP_FRICTION_SCALE : 1,
-      swept ? SWEEP_CURL_SCALE : 1,
-    );
+    let frictionScale = 1;
+    let curlScale = 1;
+    if (swept) {
+      frictionScale *= SWEEP_FRICTION_SCALE;
+      curlScale *= SWEEP_CURL_SCALE;
+    }
+    if (polished) {
+      frictionScale *= POLISH_FRICTION_SCALE;
+      curlScale *= POLISH_CURL_SCALE;
+    }
+
+    moveStone(stone, dt, frictionScale, curlScale);
 
     markOut(stone);
   }
