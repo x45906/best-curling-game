@@ -1,9 +1,0 @@
-{
-  "format": "handed-over-session-export",
-  "note": "DeepSeek (Volcengine Ark Coding Plan, ark-code-latest) was called via API helper; each request/response with provider usage is recorded verbatim in session.jsonl, plus agent write/edit actions. Two early full-file attempts timed out and are kept in the log honestly.",
-  "game_lines": 622,
-  "deepseek_authored_lines_inserted": 496,
-  "coverage_pct": 79.7,
-  "write_edit_actions": 5,
-  "sessions": 14
-}
