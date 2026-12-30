@@ -1,27 +1,49 @@
-[![make.fun bounty](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125) [![rank](https://make.fun/badge/best-curling-game-20261228-2125/x45906/best-curling-game/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125) [![reward](https://make.fun/badge/best-curling-game-20261228-2125/x45906/best-curling-game/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
-
 # Aurora Sheet — Curling Duel
 
-A complete, original curling game that plays offline in a desktop browser from static files.
-Built for the make.fun bounty "Make the best curling game" (`best-curling-game-20261228-2125`).
+[![Competition badge](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+[![Rank badge](https://make.fun/badge/best-curling-game-20261228-2125/x45906/best-curling-game/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+[![Reward badge](https://make.fun/badge/best-curling-game-20261228-2125/x45906/best-curling-game/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 
-## Play
-Open `game/index.html` in desktop Chrome (no server, no network, no build step) and click **Play match**.
+Aurora Sheet — Curling Duel is a top-down curling game played under an aurora-lit night sky. Red and Yellow trade stone-throwing turns across four ends, curling and sweeping their stones toward the button while trying to leave the closest stones in the house.
 
-- **Throw:** drag back from the hack, release. Dotted line previews the shot.
-- **Curl:** `Q` / `E` or mouse wheel before throwing.
-- **Sweep:** hold `SPACE` or mouse while your stone slides — it carries farther and straighter (brush trail on the ice).
-- **Match:** 4 ends, 8 stones each per end, you (red) vs AI (yellow). Hammer throws last and passes to the non-scoring team. Closest stone to the button scores.
-- `P` pause · `M` mute · `R` restart · `N` next end · `H` help
+## How to play
 
-Demo scenes for screenshots: `game/index.html?demo=1` … `?demo=4`.
+- **Drag** from the hack to aim and set throw power, then release to throw.
+- **Q / E** cycle curl left, straight, or right.
+- **Hold Space** (or the mouse button) to sweep your sliding Red stone.
+- **P** pauses, **M** mutes audio, **R** restarts the match, **N** advances to the next end, and **H** toggles help.
+- Use the **Play / Pause**, **Restart**, **Help**, and **Next End** buttons as an alternative to the keys.
 
-## Layout
-- `game/index.html` — the whole game (Canvas, inline CSS/JS, WebAudio sounds, zero dependencies)
-- `screenshots/` — real renders of the game
-- `main.ts` — Node 22 entry; validates the game (no external URLs) and writes `dossier.json` (+ `out/dossier.json`)
-- `dossier.json` — generated entry dossier
-- `vendor/makefun-game.ts` — copied unchanged from the bounty kit (see submission checklist)
-- `LICENSE` — MIT
+## Match rules
 
-Run: `node main.ts`
+- Each match has **4 ends** and **8 stones per team** per end.
+- Teams alternate throws; the team with the **hammer** throws last in an end.
+- Only stones within the house scoring area count. The team with the **closest stone to the button** scores one point for each of its stones that is closer than the opponent's best stone.
+- If the end is **blank**, no points are awarded and the hammer does not change. Otherwise, the hammer passes to the non-scoring team for the next end.
+- After the fourth end, the higher total score wins.
+
+## Project layout
+
+- `game/index.html` — page shell, HUD, controls, overlays, and the 1280×720 canvas.
+- `game/src/main.js` — game loop, input handling, turns, AI scheduling, scoring flow, and demo scenes.
+- `game/src/state.js` — shared constants, match state creation, end resets, and stone scoring helpers.
+- `game/src/physics.js` — friction, curl, sweeping, collisions, and trajectory prediction.
+- `game/src/ai.js` — Yellow AI shot selection for takeouts, guards, and draws.
+- `game/src/audio.js` — synthesized Web Audio effects for throws, collisions, sweeping, and scoring.
+- `game/src/render.js` — canvas rendering for the ice sheet, house rings, stones, aim overlays, HUD, and banners.
+- `main.ts` — Node 22 entrypoint that copies game assets and builds `dossier.json`.
+- `screenshots/` — captured screenshots of the game for the dossier.
+- `vendor/makefun-game.ts` — vendored dossier-building library used by `main.ts`.
+
+## Local run
+
+Open `game/index.html` in Chrome to play locally. Demo scenes can be viewed by adding `?demo=1`, `?demo=2`, `?demo=3`, or `?demo=4` to the page URL.
+
+To build the submission dossier with Node 22, run:
+
+```bash
+mkdir -p out
+MAKEFUN_OUTPUT_DIR=out node main.ts
+```
+
+The command copies `game/` and `screenshots/` into the output directory and writes `out/dossier.json`.

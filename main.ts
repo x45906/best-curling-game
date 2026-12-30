@@ -1,21 +1,13 @@
-// Aurora Sheet — Curling Duel: sweep hard, curl true. Entrypoint (Node 22).
-// Hands the entry in: copies game/ and screenshots/ beside this file into the
-// output directory (/output in the grader, MAKEFUN_OUTPUT_DIR locally) and
-// writes dossier.json there with the vendored make.fun library, so the judge
-// reads exactly the screenshots and source outline of the submitted game.
-// Local check:  mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Builds the submission dossier after copying the playable game and screenshots.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildDossier } from "./vendor/makefun-game.ts";
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildDossier, type DossierCaps } from './vendor/makefun-game.ts';
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
+const outputDir = path.resolve(process.env.MAKEFUN_OUTPUT_DIR || "/output");
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-
-// Caps the scorer applies (reference/gate.json): dossier text budget, at most
-// 4 screenshots of 256 KiB each, and the game tree size/entry/path limits.
-const caps: DossierCaps = {
+const caps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
@@ -23,20 +15,31 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
-try {
-  // Stage the static game and its screenshots exactly as they sit in the repo.
-  mkdirSync(out, { recursive: true });
-  cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-  mkdirSync(join(out, 'screenshots'), { recursive: true });
-  if (existsSync(join(here, 'screenshots'))) {
-    cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
-  }
+function dossierBuffer(value: unknown): Buffer {
+  if (Buffer.isBuffer(value)) return value;
+  if (typeof value === "string") return Buffer.from(value, "utf8");
+  if (value instanceof Uint8Array) return Buffer.from(value);
+  if (value instanceof ArrayBuffer) return Buffer.from(new Uint8Array(value));
+  return Buffer.from(JSON.stringify(value), "utf8");
+}
 
-  const dossier = buildDossier(out, caps);
-  writeFileSync(join(out, 'dossier.json'), dossier);
-  console.log(`dossier.json written (${dossier.length} bytes) to ${out}`);
-} catch (err) {
-  // Surface the refusal locally; the grader keeps a run's output from us.
-  console.error(`main.ts: no dossier.json written: ${(err as Error).message}`);
+try {
+  fs.mkdirSync(outputDir, { recursive: true });
+  fs.cpSync(path.join(rootDir, "game"), path.join(outputDir, "game"), {
+    recursive: true,
+  });
+  fs.cpSync(
+    path.join(rootDir, "screenshots"),
+    path.join(outputDir, "screenshots"),
+    { recursive: true },
+  );
+
+  const dossier = await buildDossier(outputDir, caps);
+  const bytes = dossierBuffer(dossier);
+  fs.writeFileSync(path.join(outputDir, "dossier.json"), bytes);
+  console.log(`dossier.json written: ${bytes.byteLength} bytes`);
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(message);
   process.exitCode = 1;
 }
